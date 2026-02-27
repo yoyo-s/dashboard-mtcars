@@ -1,0 +1,100 @@
+---
+title: "Dashboard Interactivo - Análisis mtcars"
+author: "Aurora Ortega García"
+date: "2026-02-27"
+output: html_document
+runtime: shiny
+theme: cosmo
+---
+
+## Project Objective
+
+Este panel explora la relación entre el peso del vehículo y el consumo de combustible utilizando el conjunto de datos mtcars. Incluye filtrado dinámico, modelado de regresión y análisis de correlación no paramétrico.
+
+
+
+```{r, echo=FALSE}
+library(shiny)
+library(ggplot2)
+data(mtcars)
+mtcars$cyl <- as.factor(mtcars$cyl)
+```
+
+Gráfico dinámico
+
+```{r, echo=FALSE}
+fluidRow(
+
+  column(3,
+         
+         wellPanel(
+           
+           h4("Filters"),
+           
+           selectInput("cylinders",
+                       "Cylinders:",
+                       choices = levels(mtcars$cyl),
+                       selected = levels(mtcars$cyl),
+                       multiple = TRUE),
+           
+           checkboxInput("regline",
+                         "Show Regression Line",
+                         value = TRUE),
+           
+           checkboxInput("correlation",
+                         "Show Spearman Correlation",
+                         value = TRUE)
+         )
+  ),
+  
+  column(9,
+         
+         plotOutput("premiumPlot", height = "500px"),
+         br(),
+         verbatimTextOutput("corText")
+  )
+
+)
+```
+
+Hay evidencia estadísticamente significativa de una correlación negativa fuerte entre el peso de los vehículos y su eficiencia de combustible en la base de datos mtcars .Vehículos más pesados tienden a tener menor rendimiento en millas por galón.
+
+```{r, echo=FALSE}
+
+filtered_data <- reactive({
+  mtcars[mtcars$cyl %in% input$cylinders, ]
+})
+
+output$premiumPlot <- renderPlot({
+  
+  ggplot(filtered_data(), aes(x = wt, y = mpg)) +
+    geom_point(size = 3, color = "#4f7f84") +
+    labs(title = "Weight vs Fuel Efficiency",
+         subtitle = "Interactive Regression Model",
+         x = "Weight",
+         y = "Miles per Gallon") +
+    theme_minimal(base_size = 15) +
+    theme(
+      plot.title = element_text(face = "bold"),
+      plot.subtitle = element_text(color = "#342617")
+    ) +
+    if (input$regline)
+      geom_smooth(method = "lm", se = FALSE, color = "#d64a17", linewidth = 1.5)
+})
+
+output$corText <- renderPrint({
+  
+  if (input$correlation) {
+    
+    cor_result <- cor.test(filtered_data()$wt,
+                           filtered_data()$mpg,
+                           method = "spearman")
+    
+    cat("Spearman Correlation\n")
+    cat("----------------------\n")
+    cat("Rho:", round(cor_result$estimate, 3), "\n")
+    cat("p-value:", round(cor_result$p.value, 5))
+  }
+})
+```
+
